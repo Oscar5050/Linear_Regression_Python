@@ -1,0 +1,60 @@
+EXPORT get_suma_movil(datos)
+BEGIN
+    LOCAL n, i, suma_actual, resultado;
+    
+    n := SIZE(datos);
+    resultado := {};
+    
+    IF n < 4 THEN RETURN "Error, pocos elementos"; END;
+    
+    suma_actual := datos(1) + datos(2) + datos(3) + datos(4);
+    resultado := concat(resultado, {suma_actual});
+    FOR i FROM 2 TO (n - 3) DO
+        suma_actual := suma_actual - datos(i-1) + datos(i+3);
+        resultado := concat(resultado, {suma_actual});
+    END;
+    RETURN resultado;
+END;
+
+EXPORT get_seg_suma_movil(datos)
+BEGIN
+    LOCAL n, i, suma_actual, resultado;
+    
+    n := SIZE(datos);
+    resultado := {};
+    
+    IF n < 2 THEN RETURN "Error, pocos elementos"; END;
+    
+    suma_actual := datos(1) + datos(2);
+    resultado := concat(resultado, {suma_actual});
+    FOR i FROM 2 TO (n - 1) DO
+        suma_actual := suma_actual - datos(i-1) + datos(i+1);
+        resultado := concat(resultado, {suma_actual});
+    END;
+    RETURN resultado;
+END;
+
+EXPORT get_prom_suma_movil(datos)
+BEGIN
+    LOCAL resultado;
+    resultado := datos/8;
+    RETURN resultado;
+END;
+
+EXPORT get_indices_trim(datos)
+BEGIN
+    LOCAL trim_l;
+    trim_l := {0, 0, 0, 0};
+    FOR i FROM 1 TO SIZE(datos) DO
+        IF i MOD 4 = 1 THEN
+            trim_l(3) := trim_l(3) + datos(i);
+        ELSEIF i MOD 4 = 2 THEN
+            trim_l(4) := trim_l(4) + datos(i);
+        ELSEIF i MOD 4 = 3 THEN
+            trim_l(1) := trim_l(1) + datos(i);
+        ELSE
+            trim_l(2) := trim_l(2) + datos(i);
+
+    trim_l := trim_l/(SIZE(datos)/4);
+    RETURN trim_l;
+END;

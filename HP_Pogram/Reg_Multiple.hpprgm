@@ -1,0 +1,193 @@
+// SINOPSIS: Obtener coeficientes de regresion
+// SINTAXIS: get_coef(x,y)
+// PARAMETROS: 
+//    x: Matriz de predictores (incluye columna de unos para el intercepto)
+//    y: Vector de respuesta
+// DESCRIPCION: Obtiene los coeficientes de regresion lineal con intercepto
+EXPORT get_coef(x,y)
+BEGIN
+    LOCAL betas;
+    betas := inv(TRN(x)*x)*TRN(x)*y;
+    RETURN betas;
+END;
+
+// SINOPSIS: Obtener sumas de cuadrados
+// SINTAXIS: get_sqrt_sums(x,y,betas,n)
+// PARAMETROS: 
+//    x: Matriz de predictores (incluye columna de unos para el intercepto)
+//    y: Vector de respuesta
+//    betas: Vector de coeficientes de regresion
+//  c  n: Numero de observaciones
+// DESCRIPCION: Obtiene las sumas de cuadrados: SCR, SCT, SCE, SCM
+EXPORT get_sqrt_sums(x,y,betas,n)
+BEGIN
+    LOCAL mat_scr, mat_sct, mat_sce, mat_scm, mat_ones;
+    mat_ones := MAKEMAT(1,1,n);
+    mat_scm := (TRN(y)*TRN(mat_ones)*mat_ones*y)/n;
+    mat_sct := (TRN(y)*y)-mat_scm;
+    mat_scr := (TRN(betas)*TRN(x)*y)-mat_scm;
+    mat_sce := mat_sct - mat_scr;
+    MSGBOX("SCT: " + mat_sct(1,1) + " SCR: " + mat_scr(1,1) + 
+    " SCE: " + mat_sce(1,1) + " SCM: " + mat_scm(1,1));
+    RETURN [mat_sct(1,1), mat_scr(1,1), mat_sce(1,1), mat_scm(1,1)];
+END;
+
+// SINOPSIS: Obtener grados de libertad
+// SINTAXIS: get_gl(x)
+// PARAMETROS: 
+//    x: Matriz de predictores (incluye columna de unos para el intercepto)
+// DESCRIPCION: Obtiene los grados de libertad para regresion
+EXPORT get_gl(x)
+BEGIN
+    LOCAL s_matriz, gl_reg, gl_res;
+    s_matriz := SIZE(x);
+    gl_reg := s_matriz(2)-1;
+    gl_res := s_matriz(1)-s_matriz(2);
+    RETURN [gl_reg, gl_res];
+END;
+
+// SINOPSIS: Obtener estadístico F para ANOVA
+// SINTAXIS: get_f_anova(x,y,betas,n)
+// PARAMETROS: 
+//    x: Matriz de predictores (incluye columna de unos para el intercepto)
+//    y: Vector de respuesta
+//    betas: Vector de coeficientes de regresion
+//    n: Numero de observaciones
+// DESCRIPCION: Obtiene el estadístico F para el análisis de varianza
+EXPORT get_f_anova(x,y,betas,n)
+BEGIN
+    LOCAL f_stat, gl_reg, gl_res, scr, sce, sumas, grados;
+    sumas := get_sqrt_sums(x,y,betas,n);
+    scr := sumas(2);
+    sce := sumas(3);
+    grados := get_gl(x);
+    gl_reg := grados(1);
+    gl_res := grados(2);
+    f_stat := (scr/gl_reg)/(sce/gl_res);
+    MSGBOX("f_stat: " + f_stat + " gl_reg: " + gl_reg + " gl_res: " + gl_res);
+    RETURN f_stat;
+END;
+
+// SINOPSIS: Obtener R2
+// SINTAXIS: get_r2(x,y,betas,n)
+// PARAMETROS: 
+//    x: Matriz de predictores (incluye columna de unos para el intercepto)
+//    y: Vector de respuesta
+//    betas: Vector de coeficientes de regresion
+//    n: Numero de observaciones
+// DESCRIPCION: Obtiene el coeficiente de determinación R2
+EXPORT get_r2(x,y,betas,n)
+BEGIN
+    LOCAL r2, scr, sct, sumas;
+    sumas := get_sqrt_sums(x,y,betas,n);
+    scr := sumas(2);
+    sct := sumas(1);
+    r2 := scr/sct;
+    MSGBOX("R2: " + r2);
+    RETURN r2;
+END;
+
+// SINOPSIS: Obtener R2 ajustado
+// SINTAXIS: get_r2_adj(x,y,betas,n,p)
+// PARAMETROS: 
+//    x: Matriz de predictores (incluye columna de unos para el intercepto)
+//    y: Vector de respuesta
+//    betas: Vector de coeficientes de regresion
+//    n: Numero de observaciones
+//    p: Numero de predictores
+// DESCRIPCION: Obtiene el coeficiente de determinación R2 ajustado
+EXPORT get_r2_adj(x,y,betas,n,p)
+BEGIN
+    LOCAL r2_adj, r2;
+    r2 := get_r2(x,y,betas,n);
+    r2_adj := 1 - ((1-r2)*(n-1)/(n-p-1));
+    MSGBOX("R2 Ajustado: " + r2_adj);
+    RETURN r2_adj;
+END;
+
+// SINOPSIS: Obtener estadístico t para contribución adicional
+// SINTAXIS: get_t_contrib(x,y,pred,betas,n)
+// PARAMETROS: 
+//    x: Matriz de predictores (incluye columna de unos para el intercepto)
+//    y: Vector de respuesta
+//    pred: Índice del predictor
+//    betas: Vector de coeficientes de regresion
+//    n: Numero de observaciones
+// DESCRIPCION: Obtiene el estadístico t para evaluar la contribución adicional de un predictor
+EXPORT get_t_contrib(x,y,pred,betas,n)
+BEGIN
+    LOCAL t, dev_sta_error, mat_a, gl, beta, sce, sumas, grados;
+    sumas := get_sqrt_sums(x,y,betas,n);
+    sce := sumas(3);
+    grados := get_gl(x);
+    gl := grados(2);
+    dev_sta_error := sce/gl;
+    mat_a := inv(TRN(x)*x);
+    beta := betas(pred,1);
+    t := beta/sqrt(dev_sta_error*mat_a(pred,pred));
+    MSGBOX("T: " + t);
+    RETURN t;
+END;
+
+// SINOPSIS: Obtener estadístico F para ver si se puede eliminar predictores
+// SINTAXIS: get_f_partial(x_total,x_partial,y,betas_total,n)
+// PARAMETROS: 
+//    x_total: Matriz de predictores para el modelo completo
+//    x_partial: Matriz de predictores para el modelo reducido
+//    y: Vector de respuesta
+//    betas_total: Vector de coeficientes para el modelo completo
+//    n: Numero de observaciones
+// DESCRIPCION: Obtiene el estadístico F para evaluar si se puede eliminar predictores
+EXPORT get_f_partial(x_total,x_partial,y,betas_total,n)
+BEGIN
+    LOCAL f_partial, scr_full, sce_full, scr_reduced, gl_den, gl_num, betas_partial;
+    LOCAL sumas_total, sumas_reduced, grados_total, grados_partial;
+    sumas_total := get_sqrt_sums(x_total,y,betas_total,n);
+    scr_full := sumas_total(2);
+    sce_full := sumas_total(3);
+    betas_partial := get_coef(x_partial,y);
+    sumas_reduced := get_sqrt_sums(x_partial,y,betas_partial,n);
+    scr_reduced := sumas_reduced(2);
+    grados_total := get_gl(x_total);
+    grados_partial := get_gl(x_partial);
+    gl_den := grados_total(2);
+    gl_num := grados_total(1) - grados_partial(1);
+
+    f_partial := ((scr_full - scr_reduced)/gl_num)/(sce_full/gl_den);
+    MSGBOX("F parcial: " + f_partial);
+    RETURN f_partial;
+END;
+
+EXPORT get_mat_cov_restr(x,y,betas,n,k)
+BEGIN
+    LOCAL mat_cov_rest, sce, gl, sumas, grados;
+    sumas := get_sqrt_sums(x,y,betas,n);
+    sce := sumas(3);
+    grados := get_gl(x);
+    gl := grados(2);
+    mat_cov_rest := (sce/gl)*(k*inv(TRN(x)*x)*TRN(k));
+    RETURN mat_cov_rest; //varianza para int. confianza de contrastes
+// hay que sacar la raiz cuadrada para obtener desviacion estandar
+END;
+
+// SINOPSIS: Obtener estadístico F para hipótesis general
+// SINTAXIS: get_f_hypo_general(x,y,betas,n,k,s,m)
+// PARAMETROS: 
+//    x: Matriz de predictores (incluye columna de unos para el intercepto)
+//    y: Vector de respuesta
+//    betas: Vector de coeficientes de regresion
+//    n: Numero de observaciones
+//    k: Matriz de contrastes
+//    s: Numero de restricciones
+//    m: Vector de valores hipotéticos
+// DESCRIPCION: Obtiene el estadístico F para evaluar una hipótesis general sobre los coeficientes de regresión
+EXPORT get_f_hypo_general(x,y,betas,n,k,s,m)
+BEGIN
+    LOCAL cme, f_hypo, suma, grados;
+    suma := get_sqrt_sums(x,y,betas,n);
+    grados := get_gl(x);
+    cme := suma(3)/grados(2);
+    f_hypo := ((TRN((k*betas)-m)*inv(k*inv(TRN(x)*x)*TRN(k))*((k*betas)-m))/(s))/(cme);
+    MSGBOX("F hipotesis: " + f_hypo);
+    RETURN f_hypo;
+END;

@@ -1,0 +1,18 @@
+// Analisis de varianza de dos factores con interaccion
+
+// SINOPSIS: Obtener suma de cuadrados de experimento
+// SINTAXIS: get_sum_cuad(l_dat,l_inter,n)
+// PARAMETROS: 
+//    l_dat: Lista de datos del experimento
+//    l_inter: Lista de interacciones del experimento
+//    n: Numero de observaciones dentro del bloque a y b
+// DESCRIPCION: Obtiene los coeficientes de regresion lineal con intercepto
+EXPORT get_sum_cuad(l_dat,l_inter,n)
+BEGIN
+    LOCAL ;
+    scm := SUM(l_dat)*SUM(l_dat)/SIZE(l_dat);
+    sct := SUM(l_dat*l_dat)-scm;
+    scerror := sct+scm-(SUM(l_inter*l_inter))/n;
+    MSGBOX("SCM: " + scm + " SCT: " + sct + " SCE: " + scerror);
+    RETURN [scm, sct, scerror];    
+END;

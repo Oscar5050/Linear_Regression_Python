@@ -1,0 +1,144 @@
+// SINOPSIS: Obtener coeficientes de regresion
+// SINTAXIS: get_coef(x,y)
+// PARAMETROS: 
+//    x: Lista de predictores
+//    y: Lista de respuesta
+// DESCRIPCION: Obtiene los coeficientes de regresion lineal
+EXPORT get_coef(x,y)
+BEGIN
+    LOCAL betas, beta_0, beta_1, s_x, s_y, s_xy, s_xx, n;
+    n := SIZE(x);
+    s_x := SUM(x);
+    s_y := SUM(y);
+    s_xy := SUM(x*y);
+    s_xx := SUM(x*x);
+    beta_1 := (n*s_xy - s_x*s_y)/(n*s_xx - s_x*s_x);
+    beta_0 := (s_y - beta_1*s_x)/n;
+    betas := [beta_0, beta_1];
+    MSGBOX("Beta 0: " + beta_0 + " Beta 1: " + beta_1);
+    RETURN betas;
+END;
+
+// SINOPSIS: Obtener sumas de cuadrados
+// SINTAXIS: get_sqrt_sums(x,y,beta_1,n)
+// PARAMETROS: 
+//    x: Lista de predictores
+//    y: Lista de respuesta
+//    beta_1: Coeficiente de regresion
+//    n: Numero de observaciones
+// DESCRIPCION: Obtiene las sumas de cuadrados: SCR, SCT, SCE, SCM
+EXPORT get_sqrt_sums(x,y,beta_1,n)
+BEGIN
+    LOCAL med_x, med_y, v_sct, v_scr, v_sce, v_scm, l_sc;
+    med_x := SUM(x)/n;
+    med_y := SUM(y)/n;
+    v_scm := n*med_y*med_y;
+    v_sct := SUM(y*y) - v_scm;
+    v_scr := beta_1*(SUM(x*y) - n*med_x*med_y);
+    v_sce := v_sct - v_scr;
+    l_sc := [v_sct, v_scr, v_sce, v_scm];
+    MSGBOX("SCT: " + v_sct + " SCR: " + v_scr + 
+    " SCE: " + v_sce + " SCM: " + v_scm);
+    RETURN l_sc;
+END;
+
+// SINOPSIS: Obtener grados de libertad
+// SINTAXIS: get_gl(x)
+// PARAMETROS: 
+//    x: Lista de predictores
+// DESCRIPCION: Obtiene los grados de libertad para regresion
+EXPORT get_gl(x)
+BEGIN
+LOCAL gl_res;
+    gl_res := SIZE(x)-2;
+    RETURN [1, gl_res];
+END;
+
+// SINOPSIS: Obtener estadístico F para ANOVA
+// SINTAXIS: get_f_anova(x,y,beta_1,n)
+// PARAMETROS: 
+//    x: Lista de predictores
+//    y: Lista de respuesta
+//    beta_1: Coeficiente de regresion
+//    n: Numero de observaciones
+// DESCRIPCION: Obtiene el estadístico F para el análisis de varianza
+EXPORT get_f_anova(x,y,beta_1,n)
+BEGIN
+    LOCAL f_stat, gl_reg, gl_res, scr, sce, sumas, grados;
+    sumas := get_sqrt_sums(x,y,beta_1,n);
+    scr := sumas(2);
+    sce := sumas(3);
+    grados := get_gl(x);
+    gl_reg := grados(1);
+    gl_res := grados(2);
+    f_stat := (scr/gl_reg)/(sce/gl_res);
+    MSGBOX("f_stat: " + f_stat + " gl_reg: " + gl_reg + " gl_res: " + gl_res);
+    RETURN f_stat;
+END;
+
+// SINOPSIS: Obtener R2
+// SINTAXIS: get_r2(x,y,beta_1,n)
+// PARAMETROS: 
+//    x: Lista de predictores
+//    y: Lista de respuesta
+//    beta_1: Coeficiente de regresion
+//    n: Numero de observaciones
+// DESCRIPCION: Obtiene el coeficiente de determinación R2
+EXPORT get_r2(x,y,beta_1,n)
+BEGIN
+    LOCAL r2, scr, sct, sumas;
+    sumas := get_sqrt_sums(x,y,beta_1,n);
+    scr := sumas(2);
+    sct := sumas(1);
+    r2 := scr/sct;
+    MSGBOX("R2: " + r2);
+    RETURN r2;
+END;
+
+// SINOPSIS: Obtener R2 ajustado
+// SINTAXIS: get_r2(x,y,beta_1,n)
+// PARAMETROS: 
+//    x: Lista de predictores 
+//    y: Lista de respuesta
+//    beta_1: Coeficiente de regresion
+//    n: Numero de observaciones
+// DESCRIPCION: Obtiene el coeficiente de determinación R2 ajustado
+EXPORT get_r2_adj(x,y,beta_1,n)
+BEGIN
+    LOCAL r2_adj, sce, sct, sumas;
+    sumas := get_sqrt_sums(x,y,beta_1,n);
+    sce := sumas(3);
+    sct := sumas(1);
+    r2_adj := 1 - (sce/(n-2))/(sct/(n-1));
+    MSGBOX("R2 Ajustado: " + r2_adj);
+    RETURN r2_adj;
+END;
+
+// SINOPSIS: Obtener intervalo de confianza y estadístico t
+// SINTAXIS: interv_and_t_statist(x,y_estim,y_preg,x_preg,predict,alpha)
+// PARAMETROS: 
+//    x: Lista de predictores
+//    y_estim: Valor estimado de y en la regresion
+//    y_preg: Valor en la hipotesis de y
+//    x_preg: Valor de x para el cual se estima y
+//    predict: 0 si esta dentro de la regresion, 1 si esta fuera de la regresion
+//    alpha: Nivel de significancia
+// DESCRIPCION: Obtiene el I. confianza y estadístico t, para valores dentro y fuera de la regresion
+EXPORT interv_and_t_statist(x,y_estim,y_preg,x_preg,predict,alpha)
+BEGIN
+    LOCAL n, sxx, dev_sta, v_t, t_valor, pivote, t_calculado;
+    IF predict = 0 THEN
+        n := SIZE(x);
+    ELSE
+        n := SIZE(x)+1;
+    END;
+    sxx := SUM(x*x)-(SUM(x)^2/SIZE(x));
+    dev_sta := approx(stddev(x));
+    v_t := dev_sta*sqrt(1/n+((x_preg-SUM(x)/SIZE(x))^2/sxx));
+    t_valor := STUDENT_ICDF(SIZE(x)-2,1-alpha/2);
+    pivote := v_t*t_valor;
+    t_calculado := (y_estim-y_preg)/v_t;
+    MSGBOX("Intervalo de confianza: " + (y_estim-pivote) + " a " + (y_estim+pivote));
+    MSGBOX("t_calculado: " + t_calculado + " t_valor: " + t_valor);
+    RETURN [y_estim-pivote, y_estim+pivote, t_calculado];
+END;
